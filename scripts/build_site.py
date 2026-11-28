@@ -95,13 +95,19 @@ def build(c, out):
         badge = f'<a class="badge" href="{e(bd["href"])}" rel="noopener"><small>{e(bd["top"])}</small><b>{lines(bd["main"])}</b></a>'
     tags = ''.join(f'<li>{e(t)}</li>' for t in hero.get('tags', []))
     hl = hero.get('link')
+    slides_html = f'<p class="hero-big">{lines(hero["big"])}</p>'
+    if hero.get('slides'):
+        sl = ''.join(f'<div class="slide{" on" if i == 0 else ""}" aria-hidden="{"false" if i == 0 else "true"}"><p class="kicker">{e(x["k"])}</p><p class="hero-big">{lines(x["t"])}</p><p class="slide-d">{e(x["d"])}</p></div>' for i, x in enumerate(hero['slides']))
+        dots = ''.join(f'<button type="button" class="dot{" on" if i == 0 else ""}" aria-label="{e(x["k"])} 메시지 보기"><i></i></button>' for i, x in enumerate(hero['slides']))
+        slides_html = f'<div class="slides" aria-live="polite">{sl}</div><div class="dots">{dots}</div>'
     sec_hero = f'''<section class="hero" id="top"><div class="hero-card">
 <svg class="hero-art" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="hg" cx="72%" cy="38%" r="70%"><stop offset="0" stop-color="#3f7d63"/><stop offset=".55" stop-color="#1f4d3a"/><stop offset="1" stop-color="#12301f"/></radialGradient></defs><rect width="1400" height="900" fill="url(#hg)"/>
-<g fill="none" stroke="#fff" stroke-linecap="round" opacity=".16"><circle cx="1010" cy="380" r="300"/><circle cx="1010" cy="380" r="220"/><circle cx="1010" cy="380" r="140"/></g>
+<g class="rings" fill="none" stroke="#fff" stroke-linecap="round" opacity=".16"><circle cx="1010" cy="380" r="300"/><circle cx="1010" cy="380" r="220"/><circle cx="1010" cy="380" r="140"/></g>
 <path d="M760 520c40-190 160-290 250-290s210 100 250 290" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".35"/>
-<path class="wave" d="M0 640 C120 600 180 690 300 650 S480 560 600 610 S800 700 920 600 S1120 470 1240 520 S1360 470 1400 450" fill="none" stroke="#e0a43a" stroke-width="6" stroke-linecap="round"/>
-<path class="wave w2" d="M0 700 C140 670 220 740 340 705 S520 640 640 680 S840 740 960 670 S1150 590 1260 620 S1370 600 1400 590" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>
-<div class="hero-txt"><p class="hero-big">{lines(hero["big"])}</p>
+<g class="waves"><path class="wave" d="M0 640 C120 600 180 690 300 650 S480 560 600 610 S800 700 920 600 S1120 470 1240 520 S1360 470 1400 450" fill="none" stroke="#e0a43a" stroke-width="6" stroke-linecap="round"/><circle class="spark" r="9" fill="#ffe2a3"/></g>
+<g class="waves2"><path class="wave w2" d="M0 700 C140 670 220 740 340 705 S520 640 640 680 S840 740 960 670 S1150 590 1260 620 S1370 600 1400 590" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/></g></svg>
+<div class="hero-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="hero-txt">{slides_html}
 <h1><b>{e(hero["h1"])}</b><span>{e(hero.get("sub", ""))}</span></h1>
 {f'<a class="hero-link" href="{e(hl["href"])}">{e(hl["label"])}{ARR}</a>' if hl else ''}</div>{badge}</div>
 <ul class="chips reveal" aria-label="주요 키워드">{tags}</ul></section>'''
@@ -135,9 +141,20 @@ def build(c, out):
     sec_prog = ''
     if progs:
         cards = ''.join(f'''<article class="card reveal"><div class="card-art a{i % 4}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{x.get("icon", DEFAULT_ICON)}"/></svg><span class="card-n">{e(x.get("n", ""))}</span></div>
-<h3>{e(x["title"])}</h3><span class="tag">{e(x.get("tag", ""))}</span><p>{e(x["desc"])}</p></article>''' for i, x in enumerate(progs))
+<h3>{e(x["title"])}</h3><span class="tag">{e(x.get("tag", ""))}</span><p>{e(x["desc"])}</p>{"<ul class=pts>" + "".join(f"<li>{e(y)}</li>" for y in x.get("points", [])) + "</ul>" if x.get("points") else ""}</article>''' for i, x in enumerate(progs))
         pg = c['programs']
         sec_prog = f'<section class="sec" id="programs">{head(pg.get("eyebrow", ""), pg["heading"], pg.get("aside", ""))}<div class="cards">{cards}</div></section>'
+
+    sec_aud = ''
+    if c.get('audience'):
+        au = c['audience']
+        def aimg(x):
+            if not x.get('img'): return '<div class="aud-ph"></div>'
+            st = x['img'].rsplit('.', 1)[0]
+            return f'<picture><source srcset="{e(st)}.webp" type="image/webp"><img src="{e(x["img"])}" width="1280" height="720" loading="lazy" decoding="async" alt="{e(x.get("alt", x["title"] + " 학습 장면 (AI 생성 이미지)"))}"></picture>'
+        items = ''.join(f'<article class="aud reveal">{aimg(x)}<div class="aud-b"><h3>{e(x["title"])}</h3><p>{e(x["desc"])}</p><ul class="pts">' + ''.join(f'<li>{e(y)}</li>' for y in x.get('points', [])) + '</ul></div></article>' for x in au['items'])
+        note = '<p class="ai-note">이 섹션의 인물 사진은 AI로 생성한 연출 이미지이며 실제 이용자가 아닙니다.</p>' if any(x.get('img') for x in au['items']) else ''
+        sec_aud = f'<section class="sec" id="audience">{head(au["eyebrow"], au["heading"], au.get("aside", ""))}<div class="auds">{items}</div>{note}</section>'
 
     # 진행 방식: 좌측 제목 + 우측 번호 목록 (split)
     sec_proc = ''
@@ -157,7 +174,7 @@ def build(c, out):
         if per.get('image'):
             stem = per['image'].rsplit('.', 1)[0]
             fig = (f'<figure class="portrait"><picture><source srcset="{e(stem)}.webp" type="image/webp"><img src="{e(per["image"])}" width="{per.get("image_w", 800)}" height="{per.get("image_h", 1096)}" '
-                   f'loading="lazy" decoding="async" alt="{e(per.get("image_alt", per["name"] + " 프로필 사진"))}"></picture></figure>')
+                   f'loading="lazy" decoding="async" alt="{e(per.get("image_alt", per["name"] + " 프로필 사진"))}"></picture><figcaption>{e(per.get("caption", per["name"]))}</figcaption></figure>')
         lk = ''.join(link(t, h) for t, h in pr.get('links', []))
         sec_prof = f'''<section class="panel" id="doctor">{head(pr.get("eyebrow", ""), pr.get("heading", per["name"]), pr.get("aside", ""))}
 <div class="doc-wrap reveal{" has-fig" if fig else ""}">{fig}<div class="doc-bio">{paras}{note}</div><ul class="sum-list facts">{facts}</ul></div><div class="panel-links">{lk}</div></section>'''
@@ -206,7 +223,7 @@ def build(c, out):
 <nav id="nav" class="gnb">{nav}</nav>
 <div class="top-r">{book}<button class="menu-btn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="nav"><i></i><i></i></button></div></header>
 <main id="main">
-{sec_hero}{sec_intro}{sec_sum}{sec_stats}{sec_prog}{sec_proc}{sec_prof}{sec_faq}
+{sec_hero}{sec_intro}{sec_sum}{sec_stats}{sec_prog}{sec_aud}{sec_proc}{sec_prof}{sec_faq}
 </main>
 <footer class="foot"><div class="foot-bar"><b>{e(s.get("brand_mark", name))}</b><a href="#top">맨 위로 ↑</a></div>{big}
 <div class="foot-cols">{cols}<div class="foot-about"><p class="fn">{e(fa[0])}</p><p>{e(fa[1])}</p><p class="small">{e(foot.get("notice", ""))}</p><p class="small">{e(foot.get("copyright", "© " + name))}</p></div></div></footer>
