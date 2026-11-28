@@ -100,10 +100,18 @@ def build(c, out):
         sl = ''.join(f'<div class="slide{" on" if i == 0 else ""}" aria-hidden="{"false" if i == 0 else "true"}"><p class="kicker">{e(x["k"])}</p><p class="hero-big">{lines(x["t"])}</p><p class="slide-d">{e(x["d"])}</p></div>' for i, x in enumerate(hero['slides']))
         dots = ''.join(f'<button type="button" class="dot{" on" if i == 0 else ""}" aria-label="{e(x["k"])} 메시지 보기"><i></i></button>' for i, x in enumerate(hero['slides']))
         slides_html = f'<div class="slides" aria-live="polite">{sl}</div><div class="dots">{dots}</div>'
+    def picture(src, alt, w, h, cls='', eager=False):
+        if not src:
+            return ''
+        base = src.rsplit('.', 1)[0]
+        ld = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
+        a = f'alt="{e(alt)}"' if alt else 'alt="" aria-hidden="true"'
+        return f'<picture class="{cls}"><source srcset="{e(base)}.webp" type="image/webp"><img src="{e(src)}" {a} width="{w}" height="{h}" {ld}></picture>'
+    hero_pic = picture(hero.get('img'), '', 1600, 900, 'hero-photo', True)
     sec_hero = f'''<section class="hero" id="top"><div class="hero-card">
-<svg class="hero-art" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="hg" cx="72%" cy="38%" r="70%"><stop offset="0" stop-color="#3f7d63"/><stop offset=".55" stop-color="#1f4d3a"/><stop offset="1" stop-color="#12301f"/></radialGradient></defs><rect width="1400" height="900" fill="url(#hg)"/>
+{hero_pic}<div class="hero-shade" aria-hidden="true"></div>
+<svg class="hero-art" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <g class="rings" fill="none" stroke="#fff" stroke-linecap="round" opacity=".16"><circle cx="1010" cy="380" r="300"/><circle cx="1010" cy="380" r="220"/><circle cx="1010" cy="380" r="140"/></g>
-<path d="M760 520c40-190 160-290 250-290s210 100 250 290" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".35"/>
 <g class="waves"><path class="wave" d="M0 640 C120 600 180 690 300 650 S480 560 600 610 S800 700 920 600 S1120 470 1240 520 S1360 470 1400 450" fill="none" stroke="#e0a43a" stroke-width="6" stroke-linecap="round"/><circle class="spark" r="9" fill="#ffe2a3"/></g>
 <g class="waves2"><path class="wave w2" d="M0 700 C140 670 220 740 340 705 S520 640 640 680 S840 740 960 670 S1150 590 1260 620 S1370 600 1400 590" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/></g></svg>
 <div class="hero-glow" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -119,8 +127,7 @@ def build(c, out):
         vt = ''.join(f'<p class="vt vt{i + 1}" aria-hidden="true">{lines(v)}</p>' for i, v in enumerate(it.get('vertical', [])))
         paras = ''.join(f'<p>{e(x)}</p>' for x in it['paras'])
         sec_intro = f'''<section class="intro" id="about"><div class="intro-art reveal">{vt}
-<svg class="tile t1" viewBox="0 0 300 380" aria-hidden="true"><rect width="300" height="380" fill="#e8f0ea"/><g fill="none" stroke="#1f4d3a" stroke-width="3" stroke-linecap="round"><path d="M150 70c-50 0-88 36-88 84 0 28 12 44 12 68h152c0-24 12-40 12-68 0-48-38-84-88-84z" opacity=".85"/><path d="M150 70v152M106 120c14 8 30 8 44 0M150 160c14 8 30 8 44 0M110 190h80" opacity=".5"/><path d="M112 262h76M124 290h52"/></g><path d="M30 330 70 310 100 322 140 296 180 318 220 300 270 312" fill="none" stroke="#e0a43a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<svg class="tile t2" viewBox="0 0 300 300" aria-hidden="true"><rect width="300" height="300" fill="#1f4d3a"/><g fill="none" stroke="#fff" stroke-width="2" opacity=".25"><path d="M0 75h300M0 150h300M0 225h300M75 0v300M150 0v300M225 0v300"/></g><path d="M20 210 60 160 95 190 135 110 175 150 215 80 280 120" fill="none" stroke="#e0a43a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="215" cy="80" r="11" fill="#fff"/></svg></div>
+{picture(it.get('img1'), it.get('img1_alt', ''), 800, 1000, 'tile t1')}{picture(it.get('img2'), it.get('img2_alt', ''), 900, 900, 'tile t2')}</div>
 <div class="intro-txt reveal"><h2>{e(it["heading"])}</h2>{paras}</div></section>'''
 
     # 한눈에 보기: 베이지 패널 + 라벨 칩 행
@@ -140,10 +147,10 @@ def build(c, out):
     # 프로그램: 2열 카드 (사진 대신 라인 일러스트 패널)
     sec_prog = ''
     if progs:
-        cards = ''.join(f'''<article class="card reveal"><div class="card-art a{i % 4}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{x.get("icon", DEFAULT_ICON)}"/></svg><span class="card-n">{e(x.get("n", ""))}</span></div>
+        cards = ''.join(f'''<article class="card reveal"><div class="card-art a{i % 4}{" has-img" if x.get("img") else ""}">{picture(x.get("img"), x.get("img_alt", ""), 1280, 800) if x.get("img") else f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{x.get("icon", DEFAULT_ICON)}"/></svg>'}<span class="card-n">{e(x.get("n", ""))}</span></div>
 <h3>{e(x["title"])}</h3><span class="tag">{e(x.get("tag", ""))}</span><p>{e(x["desc"])}</p>{"<ul class=pts>" + "".join(f"<li>{e(y)}</li>" for y in x.get("points", [])) + "</ul>" if x.get("points") else ""}</article>''' for i, x in enumerate(progs))
         pg = c['programs']
-        sec_prog = f'<section class="sec" id="programs">{head(pg.get("eyebrow", ""), pg["heading"], pg.get("aside", ""))}<div class="cards">{cards}</div></section>'
+        sec_prog = f'<section class="sec" id="programs">{head(pg.get("eyebrow", ""), pg["heading"], pg.get("aside", ""))}<div class="cards">{cards}</div>{'<p class="ai-note">사이트의 인물 사진(대표 소개 제외)은 AI로 생성한 연출 이미지이며 실제 이용자가 아닙니다.</p>' if any(x.get('img') for x in progs) else ''}</section>'
 
     sec_aud = ''
     if c.get('audience'):
@@ -153,7 +160,7 @@ def build(c, out):
             st = x['img'].rsplit('.', 1)[0]
             return f'<picture><source srcset="{e(st)}.webp" type="image/webp"><img src="{e(x["img"])}" width="1280" height="720" loading="lazy" decoding="async" alt="{e(x.get("alt", x["title"] + " 학습 장면 (AI 생성 이미지)"))}"></picture>'
         items = ''.join(f'<article class="aud reveal">{aimg(x)}<div class="aud-b"><h3>{e(x["title"])}</h3><p>{e(x["desc"])}</p><ul class="pts">' + ''.join(f'<li>{e(y)}</li>' for y in x.get('points', [])) + '</ul></div></article>' for x in au['items'])
-        note = '<p class="ai-note">이 섹션의 인물 사진은 AI로 생성한 연출 이미지이며 실제 이용자가 아닙니다.</p>' if any(x.get('img') for x in au['items']) else ''
+        note = '<p class="ai-note">이 섹션의 인물 사진은 AI로 생성한 연출 이미지입니다.</p>' if any(x.get('img') for x in au['items']) else ''
         sec_aud = f'<section class="sec" id="audience">{head(au["eyebrow"], au["heading"], au.get("aside", ""))}<div class="auds">{items}</div>{note}</section>'
 
     # 진행 방식: 좌측 제목 + 우측 번호 목록 (split)
