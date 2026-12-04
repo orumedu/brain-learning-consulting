@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""REA 사이트 생성기 (v1.1 레이아웃): python3 build_site.py content.json --out dist
+"""REA 사이트 생성기: python3 build_site.py content.json --out dist
 하나의 content.json에서 index.html, JSON-LD(WebSite·Organization·Person·ItemList·FAQPage),
 robots.txt, sitemap.xml, llms.txt를 함께 만든다. FAQ 본문과 스키마가 어긋나지 않는다.
 content.json과 같은 폴더의 img/ 가 있으면 dist/img/ 로 복사한다.
@@ -11,6 +11,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 TPL = HERE.parent / 'templates'
 DEFAULT_ICON = 'M12 3l8 4.5v9L12 21l-8-4.5v-9z'
 
+
+def btn(b):
+    cls = {'primary': 'btn', 'ghost': 'btn ghost', 'light': 'btn light', 'ghost2': 'btn ghost2'}.get(b.get('style', 'primary'), 'btn')
+    return f'<a class="{cls}" href="{e(b["href"])}" rel="noopener">{e(b["label"])}</a>'
 
 
 def lines(text):
@@ -56,7 +60,7 @@ def build(c, out):
         graph.append(p)
     wp = {'@type': 'WebPage', '@id': url + '#webpage', 'url': url, 'name': s['title'], 'description': desc, 'inLanguage': s.get('lang_tag', 'ko-KR'),
           'isPartOf': {'@id': ent + '#website'}, 'about': {'@id': ent + '#organization'}, 'dateModified': s.get('lastmod', datetime.date.today().isoformat()),
-          'speakable': {'@type': 'SpeakableSpecification', 'cssSelector': ['h1', '.hero-lead', '.intro-txt', '#summary']}}
+          'speakable': {'@type': 'SpeakableSpecification', 'cssSelector': ['h1', '.intro-txt', '#summary']}}
     if per: wp['mentions'] = {'@id': ent + '#person'}
     if s.get('og_image'): wp['primaryImageOfPage'] = {'@type': 'ImageObject', 'url': url + s['og_image'], 'width': 1200, 'height': 630}
     graph.append(wp)
@@ -67,132 +71,135 @@ def build(c, out):
         graph.append({'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': x['q'], 'acceptedAnswer': {'@type': 'Answer', 'text': x['a']}} for x in faq]})
     ld = json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=False)
 
-    # ---- sections (v1.1: 마스터 프롬프트 v1.1 A안 — 질문 → 범위 → 프로그램 → 과정 → 해석하는 사람 → 대상 → FAQ → 행동) ----
-    NEW = '<span class="sr">(새 창)</span>'
+    # ---- sections (레이아웃: 성수공방형 편집 그리드 + 건대술집형 숫자 타일·키워드 칩) ----
+    ARR = '<span class="arr" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 8h8M8.5 4.5 12 8l-3.5 3.5"/></svg></span>'
+    EXT = '<span class="arr" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 11 11 5M6 5h5v5"/></svg></span>'
 
-    def a_ext(h):
-        return ' target="_blank" rel="noopener"' if h.startswith('http') else ''
+    def link(t, h, cls=''):
+        ext = h.startswith('http')
+        return f'<a class="{cls}" href="{e(h)}"{" rel=\"noopener\"" if ext else ""}>{e(t)}{EXT if ext else ARR}</a>'
 
-    def cta_btn(b, cls='btn-primary'):
-        return f'<a class="{cls}" href="{e(b["href"])}"{a_ext(b["href"])}>{e(b["label"])}{NEW if b["href"].startswith("http") else ""}</a>'
-
-    def sub_link(b):
-        return f'<a class="link-sub" href="{e(b["href"])}"{a_ext(b["href"])}>{e(b["label"])}{NEW if b["href"].startswith("http") else ""}</a>'
-
-    main_cta = c.get('cta', {})
-
-    def cta_row(extra=''):
-        if not main_cta: return ''
-        sl = sub_link(main_cta['sub']) if main_cta.get('sub') else ''
-        return f'<div class="cta-row">{extra}{cta_btn(main_cta["primary"])}{sl}</div>'
-
-    def head(heading, lead='', label=''):
+    def head(eyebrow, heading, aside='', level='h2'):
         hd = '<br>'.join(e(x) for x in heading) if isinstance(heading, list) else e(heading)
-        lb = f'<p class="label">{e(label)}</p>' if label else ''
-        ld_ = f'<p class="sec-lead">{e(lead)}</p>' if lead else ''
-        return f'<div class="sec-head">{lb}<h2>{hd}</h2>{ld_}</div>'
+        a = f'<p class="aside">{e(aside)}</p>' if aside else ''
+        return f'<div class="sec-head reveal"><p class="eyebrow">{e(eyebrow)}</p><{level}>{hd}</{level}>{a}</div>'
 
+    nav = ''.join(f'<a href="{e(h)}">{e(t)}</a>' for t, h in c.get('nav', []))
+    hc = c.get('header_cta')
+    book = f'<a class="btn-book" href="{e(hc["href"])}" rel="noopener">{e(hc["label"])}</a>' if hc else ''
+
+    # 히어로: 둥근 대형 비주얼 카드 + 큰 디스플레이 문구 + 원형 배지 CTA + 키워드 칩
+    badge = ''
+    if hero.get('badge'):
+        bd = hero['badge']
+        badge = f'<a class="badge" href="{e(bd["href"])}" rel="noopener"><small>{e(bd["top"])}</small><b>{lines(bd["main"])}</b></a>'
+    tags = ''.join(f'<li>{e(t)}</li>' for t in hero.get('tags', []))
+    hl = hero.get('link')
+    slides_html = f'<p class="hero-big">{lines(hero["big"])}</p>'
+    if hero.get('slides'):
+        sl = ''.join(f'<div class="slide{" on" if i == 0 else ""}" aria-hidden="{"false" if i == 0 else "true"}"><p class="kicker">{e(x["k"])}</p><p class="hero-big">{lines(x["t"])}</p><p class="slide-d">{e(x["d"])}</p></div>' for i, x in enumerate(hero['slides']))
+        dots = ''.join(f'<button type="button" class="dot{" on" if i == 0 else ""}" aria-label="{e(x["k"])} 메시지 보기"><i></i></button>' for i, x in enumerate(hero['slides']))
+        slides_html = f'<div class="slides" aria-live="polite">{sl}</div><div class="dots">{dots}</div>'
     def picture(src, alt, w, h, cls='', eager=False):
         if not src:
             return ''
         base = src.rsplit('.', 1)[0]
-        ld2 = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
-        a = f'alt="{e(alt)}"' if alt else 'alt=""'
-        return f'<picture class="{cls}"><source srcset="{e(base)}.webp" type="image/webp"><img src="{e(src)}" {a} width="{w}" height="{h}" {ld2}></picture>'
+        ld = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
+        a = f'alt="{e(alt)}"' if alt else 'alt="" aria-hidden="true"'
+        return f'<picture class="{cls}"><source srcset="{e(base)}.webp" type="image/webp"><img src="{e(src)}" {a} width="{w}" height="{h}" {ld}></picture>'
+    hero_pic = picture(hero.get('img'), '', 1600, 900, 'hero-photo', True)
+    sec_hero = f'''<section class="hero" id="top"><div class="hero-card">
+{hero_pic}<div class="hero-shade" aria-hidden="true"></div>
+<svg class="hero-art" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<g class="rings" fill="none" stroke="#fff" stroke-linecap="round" opacity=".16"><circle cx="1010" cy="380" r="300"/><circle cx="1010" cy="380" r="220"/><circle cx="1010" cy="380" r="140"/></g>
+<g class="waves"><path class="wave" d="M0 640 C120 600 180 690 300 650 S480 560 600 610 S800 700 920 600 S1120 470 1240 520 S1360 470 1400 450" fill="none" stroke="#e0a43a" stroke-width="6" stroke-linecap="round"/><circle class="spark" r="9" fill="#ffe2a3"/></g>
+<g class="waves2"><path class="wave w2" d="M0 700 C140 670 220 740 340 705 S520 640 640 680 S840 740 960 670 S1150 590 1260 620 S1370 600 1400 590" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/></g></svg>
+<div class="hero-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="hero-txt">{slides_html}
+<h1><b>{e(hero["h1"])}</b><span>{e(hero.get("sub", ""))}</span></h1>
+{f'<a class="hero-link" href="{e(hl["href"])}">{e(hl["label"])}{ARR}</a>' if hl else ''}</div>{badge}</div>
+<ul class="chips reveal" aria-label="주요 키워드">{tags}</ul></section>'''
 
-    nav = ''.join(f'<a href="{e(h)}">{e(t)}</a>' for t, h in c.get('nav', []))
-    hc = c.get('header_cta')
-    book = f'<a class="btn-book" href="{e(hc["href"])}"{a_ext(hc["href"])}>{e(hc["label"])}{NEW}</a>' if hc else ''
-
-    # 1. 첫 화면: 질문 → 제목 → 설명 → 주 버튼 → 해석하는 사람 → 보조 링크 → 고지 → 이미지
-    pl = hero.get('person_line')
-    person_line = ''
-    if pl and per:
-        thumb = picture(per.get('image'), '', 96, 132, 'pl-img') if per.get('image') else ''
-        person_line = f'<p class="person-line">{thumb}<span>{e(pl)}</span></p>'
-    hero_img = ''
-    if hero.get('img'):
-        hero_img = f'<figure class="hero-fig">{picture(hero["img"], hero.get("img_alt", ""), 1600, 900, "", True)}<figcaption>AI 생성 연출 이미지</figcaption></figure>'
-    sec_hero = f'''<section class="hero" id="top"><div class="hero-txt">
-<p class="hero-q">{e(hero["question"])}</p>
-<h1>{lines(hero["h1"])}</h1>
-<p class="hero-lead">{e(hero["lead"])}</p>
-{cta_row()}{person_line}
-<p class="notice-short">{e(hero["notice_short"])}</p></div>{hero_img}</section>'''
-
-    # 2. 이런 고민이 있다면 + 오름 소개
+    # 인트로: 세로쓰기 문구 + 본문
     sec_intro = ''
     if c.get('intro'):
         it = c['intro']
-        chk = ''.join(f'<li>{e(x)}</li>' for x in it.get('concerns', []))
+        vt = ''.join(f'<p class="vt vt{i + 1}" aria-hidden="true">{lines(v)}</p>' for i, v in enumerate(it.get('vertical', [])))
         paras = ''.join(f'<p>{e(x)}</p>' for x in it['paras'])
-        sec_intro = f'''<section class="sec" id="about">{head(it["heading"])}<ul class="checks">{chk}</ul>
-<div class="intro-txt"><h3>{e(it["about_heading"])}</h3>{paras}</div></section>'''
+        sec_intro = f'''<section class="intro" id="about"><div class="intro-art reveal">{vt}
+{picture(it.get('img1'), it.get('img1_alt', ''), 800, 1000, 'tile t1')}{picture(it.get('img2'), it.get('img2_alt', ''), 900, 900, 'tile t2')}</div>
+<div class="intro-txt reveal"><h2>{e(it["heading"])}</h2>{paras}</div></section>'''
 
-    # 3. 검사로 알 수 있는 것과 아닌 것 (배경 띠 1개)
-    sec_scope = ''
-    if c.get('scope'):
-        sc = c['scope']
-        col = lambda t, xs, cls: f'<div class="scope-col {cls}"><h3>{e(t)}</h3><ul>' + ''.join(f'<li>{e(x)}</li>' for x in xs) + '</ul></div>'
-        sec_scope = f'''<section class="band" id="summary"><div class="band-in">{head(sc["heading"], sc.get("lead", ""))}
-<div class="scope">{col(sc["can_title"], sc["can"], "can")}{col(sc["cannot_title"], sc["cannot"], "cannot")}</div></div></section>'''
+    # 한눈에 보기: 베이지 패널 + 라벨 칩 행
+    sec_sum = ''
+    if c.get('summary'):
+        sm = c['summary']
+        rows = ''.join(f'<li><span>{e(a)}</span><p>{e(b)}</p></li>' for a, b in sm['rows'])
+        lk = ''.join(link(t, h) for t, h in sm.get('links', []))
+        sec_sum = f'<section class="panel" id="summary">{head(sm["eyebrow"], sm["heading"], sm.get("aside", ""))}<ul class="sum-list reveal">{rows}</ul><div class="panel-links">{lk}</div></section>'
 
-    # 4. 프로그램: 선택지 카드 + 기관 협업은 한 줄
+    # 숫자 타일 (건대술집형)
+    sec_stats = ''
+    if c.get('stats'):
+        st = ''.join(f'<li class="reveal"><p class="num">{e(x["n"])}<small>{e(x.get("u", ""))}</small></p><b>{e(x["label"])}</b><span>{e(x.get("desc", ""))}</span></li>' for x in c['stats'])
+        sec_stats = f'<section class="stats" aria-label="숫자로 보는 교육채널 오름"><ul>{st}</ul></section>'
+
+    # 프로그램: 2열 카드 (사진 대신 라인 일러스트 패널)
     sec_prog = ''
     if progs:
+        cards = ''.join(f'''<article class="card reveal"><div class="card-art a{i % 4}{" has-img" if x.get("img") else ""}">{picture(x.get("img"), x.get("img_alt", ""), 1280, 800) if x.get("img") else f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{x.get("icon", DEFAULT_ICON)}"/></svg>'}<span class="card-n">{e(x.get("n", ""))}</span></div>
+<h3>{e(x["title"])}</h3><span class="tag">{e(x.get("tag", ""))}</span><p>{e(x["desc"])}</p>{"<ul class=pts>" + "".join(f"<li>{e(y)}</li>" for y in x.get("points", [])) + "</ul>" if x.get("points") else ""}</article>''' for i, x in enumerate(progs))
         pg = c['programs']
-        main_p = [x for x in progs if not x.get('compact')]
-        comp = [x for x in progs if x.get('compact')]
-        cards = ''.join(f'''<article class="card">{picture(x.get("img"), x.get("img_alt", ""), 1280, 800, "card-img")}<div class="card-b"><h3>{e(x["title"])}</h3><p>{e(x["desc"])}</p>{"<ul class=pts>" + "".join(f"<li>{e(y)}</li>" for y in x.get("points", [])) + "</ul>" if x.get("points") else ""}</div></article>''' for i, x in enumerate(main_p))
-        extra = ''.join(f'<p class="prog-extra"><b>{e(x["title"])}</b> {e(x["desc"])} <a class="link-sub" href="{e(x["link"]["href"])}"{a_ext(x["link"]["href"])}>{e(x["link"]["label"])}</a></p>' for x in comp if x.get('link'))
-        sec_prog = f'<section class="sec" id="programs">{head(pg["heading"], pg.get("lead", ""))}<div class="cards">{cards}</div>{extra}<p class="ai-note">인물 사진(대표 소개 제외)은 AI로 생성한 연출 이미지이며 실제 이용자가 아닙니다.</p></section>'
+        sec_prog = f'<section class="sec" id="programs">{head(pg.get("eyebrow", ""), pg["heading"], pg.get("aside", ""))}<div class="cards">{cards}</div>{'<p class="ai-note">사이트의 인물 사진(대표 소개 제외)은 AI로 생성한 연출 이미지이며 실제 이용자가 아닙니다.</p>' if any(x.get('img') for x in progs) else ''}</section>'
 
-    # 5. 진행 과정 + CTA
+    sec_aud = ''
+    if c.get('audience'):
+        au = c['audience']
+        def aimg(x):
+            if not x.get('img'): return '<div class="aud-ph"></div>'
+            st = x['img'].rsplit('.', 1)[0]
+            return f'<picture><source srcset="{e(st)}.webp" type="image/webp"><img src="{e(x["img"])}" width="1280" height="720" loading="lazy" decoding="async" alt="{e(x.get("alt", x["title"] + " 학습 장면 (AI 생성 이미지)"))}"></picture>'
+        items = ''.join(f'<article class="aud reveal">{aimg(x)}<div class="aud-b"><h3>{e(x["title"])}</h3><p>{e(x["desc"])}</p><ul class="pts">' + ''.join(f'<li>{e(y)}</li>' for y in x.get('points', [])) + '</ul></div></article>' for x in au['items'])
+        note = '<p class="ai-note">이 섹션의 인물 사진은 AI로 생성한 연출 이미지입니다.</p>' if any(x.get('img') for x in au['items']) else ''
+        sec_aud = f'<section class="sec" id="audience">{head(au["eyebrow"], au["heading"], au.get("aside", ""))}<div class="auds">{items}</div>{note}</section>'
+
+    # 진행 방식: 좌측 제목 + 우측 번호 목록 (split)
     sec_proc = ''
     if steps:
         pc = c['process']
-        li = ''.join(f'<li><span class="n" aria-hidden="true">{i + 1}</span><div><b>{e(x["title"])}</b><p>{e(x["desc"])}</p></div></li>' for i, x in enumerate(steps))
-        sec_proc = f'<section class="sec split" id="process">{head(pc["heading"], pc.get("lead", ""))}<div><ol class="steps">{li}</ol>{cta_row()}</div></section>'
+        li = ''.join(f'<li><span class="n">{i + 1:02d}</span><b>{e(x["title"])}</b><p>{e(x["desc"])}</p></li>' for i, x in enumerate(steps))
+        sec_proc = f'<section class="sec split" id="process">{head(pc.get("eyebrow", ""), pc["heading"])}<ol class="steps reveal">{li}</ol></section>'
 
-    # 6. 해석하는 사람
+    # 대표 소개: 베이지 패널 + 사실 표 (사진은 동의 후 person.image로 추가)
     sec_prof = ''
     if per:
         pr = c.get('profile', {})
         paras = ''.join(f'<p>{e(t)}</p>' for t in per.get('bio', []))
-        facts = ''.join(f'<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>' for a, b in pr.get('facts', []))
+        facts = ''.join(f'<li><span>{e(a)}</span><p>{e(b)}</p></li>' for a, b in pr.get('facts', []))
+        note = f'<p class="note">{e(per["note"])}</p>' if per.get('note') else ''
         fig = ''
         if per.get('image'):
-            fig = f'<figure class="portrait">{picture(per["image"], per.get("image_alt", per["name"] + " 프로필 사진"), per.get("image_w", 800), per.get("image_h", 1096))}<figcaption>{e(per.get("caption", per["name"]))}</figcaption></figure>'
-        lk = ''.join(sub_link({'label': t, 'href': h}) for t, h in pr.get('links', []))
-        sec_prof = f'''<section class="sec" id="doctor">{head(pr.get("heading", per["name"]), pr.get("lead", ""))}
-<div class="doc">{fig}<div class="doc-txt"><div class="doc-bio">{paras}</div><dl class="facts">{facts}</dl><div class="links">{lk}</div></div></div></section>'''
+            stem = per['image'].rsplit('.', 1)[0]
+            fig = (f'<figure class="portrait"><picture><source srcset="{e(stem)}.webp" type="image/webp"><img src="{e(per["image"])}" width="{per.get("image_w", 800)}" height="{per.get("image_h", 1096)}" '
+                   f'loading="lazy" decoding="async" alt="{e(per.get("image_alt", per["name"] + " 프로필 사진"))}"></picture><figcaption>{e(per.get("caption", per["name"]))}</figcaption></figure>')
+        lk = ''.join(link(t, h) for t, h in pr.get('links', []))
+        sec_prof = f'''<section class="panel" id="doctor">{head(pr.get("eyebrow", ""), pr.get("heading", per["name"]), pr.get("aside", ""))}
+<div class="doc-wrap reveal{" has-fig" if fig else ""}">{fig}<div class="doc-bio">{paras}{note}</div><ul class="sum-list facts">{facts}</ul></div><div class="panel-links">{lk}</div></section>'''
 
-    # 7. 대상
-    sec_aud = ''
-    if c.get('audience'):
-        au = c['audience']
-        items = ''.join(f'<article class="aud">{picture(x.get("img"), x.get("alt", x["title"] + " 학습 장면 (AI 생성 연출 이미지)"), 1280, 720, "aud-img")}<div class="aud-b"><h3>{e(x["title"])}</h3><p>{e(x["desc"])}</p><ul class="pts">' + ''.join(f'<li>{e(y)}</li>' for y in x.get('points', [])) + '</ul></div></article>' for x in au['items'])
-        sec_aud = f'<section class="sec" id="audience">{head(au["heading"], au.get("lead", ""))}<div class="auds">{items}</div></section>'
-
-    # 8. FAQ + CTA
     sec_faq = ''
     if faq:
-        d = ''.join(f'<details><summary><span>{e(x["q"])}</span><i aria-hidden="true"></i></summary><p>{e(x["a"])}</p></details>' for x in faq)
-        sec_faq = f'<section class="sec split" id="faq">{head(c["faq"]["heading"])}<div class="faq">{d}</div></section>'
-
-    # 9. 마지막 행동 띠
-    sec_end = ''
-    if c.get('closing'):
-        cl = c['closing']
-        sec_end = f'<section class="closing" aria-labelledby="closing-h"><div class="closing-in"><h2 id="closing-h">{e(cl["heading"])}</h2><p>{e(cl["text"])}</p>{cta_row()}</div></section>'
+        d = ''.join(f'<details><summary>{e(x["q"])}<i aria-hidden="true"></i></summary><p>{e(x["a"])}</p></details>' for x in faq)
+        sec_faq = f'<section class="sec split" id="faq">{head(c["faq"].get("eyebrow", "FAQ"), c["faq"]["heading"])}<div class="faq reveal">{d}</div></section>'
 
     foot = c.get('footer', {})
-    cols = ''.join(f'<div><p class="fh">{e(h)}</p>' + ''.join(f'<a href="{e(u)}"{a_ext(u)}>{e(t)}</a>' for t, u in items) + '</div>' for h, items in foot.get('cols', []))
+    big = ''
+    if contact:
+        big = '<div class="foot-big">' + ''.join(f'<a href="{e(x["href"])}" rel="noopener">{EXT}<span>{e(x["label"])}</span></a>' for x in contact['items']) + '</div>'
+    cols = ''.join(f'<div><p class="fh">· {e(h)}</p>' + ''.join(f'<a href="{e(u)}"{" rel=\"noopener\"" if u.startswith("http") else ""}>{e(t)}</a>' for t, u in items) + '</div>' for h, items in foot.get('cols', []))
     fa = foot.get('about', [name, ''])
     sticky = ''
     if c.get('sticky'):
-        sk = c['sticky']
-        sticky = f'<nav class="mbar" aria-label="빠른 상담">{cta_btn(sk["primary"], "btn-primary")}{sub_link(sk["sub"])}</nav>'
+        sticky = '<nav class="mcta" aria-label="빠른 상담">' + ''.join(f'<a href="{e(x["href"])}" rel="noopener">{e(x["label"])}</a>' for x in c['sticky']) + '</nav>'
     font = s.get('font_css', 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap')
     title = s['title']
     ogi = ''
@@ -220,12 +227,13 @@ def build(c, out):
 </head><body>
 <a class="skip" href="#main">본문 바로가기</a>
 <header class="top"><a class="logo" href="#top"><b>{e(s.get("brand_mark", s.get("brand_short", name)))}</b><span>{e(name)}</span></a>
-<nav id="nav" class="gnb" aria-label="주요 메뉴">{nav}</nav>
-<div class="top-r">{book}<button class="menu-btn" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="nav"><i></i><i></i></button></div></header>
+<nav id="nav" class="gnb">{nav}</nav>
+<div class="top-r">{book}<button class="menu-btn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="nav"><i></i><i></i></button></div></header>
 <main id="main">
-{sec_hero}{sec_intro}{sec_scope}{sec_prog}{sec_proc}{sec_prof}{sec_aud}{sec_faq}{sec_end}
+{sec_hero}{sec_intro}{sec_sum}{sec_stats}{sec_prog}{sec_aud}{sec_proc}{sec_prof}{sec_faq}
 </main>
-<footer class="foot"><div class="foot-cols">{cols}<div class="foot-about"><p class="fn">{e(fa[0])}</p><p>{e(fa[1])}</p><p class="small">{e(foot.get("notice", ""))}</p><p class="small">{e(foot.get("copyright", "© " + name))}</p></div></div></footer>
+<footer class="foot"><div class="foot-bar"><b>{e(s.get("brand_mark", name))}</b><a href="#top">맨 위로 ↑</a></div>{big}
+<div class="foot-cols">{cols}<div class="foot-about"><p class="fn">{e(fa[0])}</p><p>{e(fa[1])}</p><p class="small">{e(foot.get("notice", ""))}</p><p class="small">{e(foot.get("copyright", "© " + name))}</p></div></div></footer>
 {sticky}
 <script src="motion.js" defer></script>
 </body></html>'''
